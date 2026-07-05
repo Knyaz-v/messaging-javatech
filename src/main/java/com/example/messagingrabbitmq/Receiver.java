@@ -1,20 +1,17 @@
 package com.example.messagingrabbitmq;
 
-import java.util.concurrent.CountDownLatch;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Component
 public class Receiver {
 
-	private CountDownLatch latch = new CountDownLatch(1);
-
 	public void receiveMessage(String message) {
-		System.out.println("Received <" + message + ">");
-		latch.countDown();
+		String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+		System.out.println("\n[" + timestamp + "] Получено: " + message);
+		System.out.print("Введите сообщение: ");
+		System.out.flush();
 	}
-
-	public CountDownLatch getLatch() {
-		return latch;
-	}
-
 }

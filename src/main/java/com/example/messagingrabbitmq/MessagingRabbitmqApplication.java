@@ -2,54 +2,61 @@ package com.example.messagingrabbitmq;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.FanoutExchange;
 import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.amqp.rabbit.listener.adapter.MessageListenerAdapter;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+
+import java.util.UUID;
 
 @SpringBootApplication
 public class MessagingRabbitmqApplication {
 
-	static final String topicExchangeName = "spring-boot-exchange";
-
-	static final String queueName = "spring-boot";
+	static final String FANOUT_EXCHANGE_NAME = "chat-exchange";
 
 	@Bean
-	Queue queue() {
-		return new Queue(queueName, false);
+	public Queue autoDeleteQueue() {
+		return new Queue("chat-queue-" + UUID.randomUUID().toString(), false, true, true);
 	}
 
 	@Bean
-	TopicExchange exchange() {
-		return new TopicExchange(topicExchangeName);
+	public FanoutExchange fanoutExchange() {
+		return new FanoutExchange(FANOUT_EXCHANGE_NAME);
 	}
 
 	@Bean
-	Binding binding(Queue queue, TopicExchange exchange) {
-		return BindingBuilder.bind(queue).to(exchange).with("foo.bar.#");
+	public Binding binding(Queue autoDeleteQueue, FanoutExchange fanoutExchange) {
+		return BindingBuilder.bind(autoDeleteQueue).to(fanoutExchange);
 	}
 
 	@Bean
-	SimpleMessageListenerContainer container(ConnectionFactory connectionFactory,
-			MessageListenerAdapter listenerAdapter) {
+	public SimpleMessageListenerContainer container(ConnectionFactory connectionFactory,
+													MessageListenerAdapter listenerAdapter, Queue autoDeleteQueue) {
 		SimpleMessageListenerContainer container = new SimpleMessageListenerContainer();
 		container.setConnectionFactory(connectionFactory);
-		container.setQueueNames(queueName);
+		container.setQueueNames(autoDeleteQueue.getName());
 		container.setMessageListener(listenerAdapter);
 		return container;
 	}
 
 	@Bean
-	MessageListenerAdapter listenerAdapter(Receiver receiver) {
+	public MessageListenerAdapter listenerAdapter(Receiver receiver) {
 		return new MessageListenerAdapter(receiver, "receiveMessage");
 	}
 
-	public static void main(String[] args) throws InterruptedException {
-		SpringApplication.run(MessagingRabbitmqApplication.class, args).close();
+	@Bean
+	@Primary
+	public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory) {
+		return new RabbitTemplate(connectionFactory);
 	}
 
+	public static void main(String[] args) {
+		SpringApplication.run(MessagingRabbitmqApplication.class, args);
+	}
 }
